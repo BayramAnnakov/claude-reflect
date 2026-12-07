@@ -160,6 +160,14 @@ Fast pattern matching during sessions detects:
 - **Positive feedback**: `"Perfect!"` / `"Exactly right"` / `"Great approach"`
 - **Explicit markers**: `"remember:"` — highest confidence
 
+Try the real-time capture hook in your browser. The hook starts automatically; paste this event in the terminal, press Enter, then Ctrl+D:
+
+```json
+{"prompt":"remember: prefer clear error messages."}
+```
+
+[![Run now](https://env.now/badges/run-now.svg)](https://env.now/bash+python/gh/BayramAnnakov/claude-reflect?entrypoint=scripts/capture_learning.py)
+
 **2. Semantic AI validation (during /reflect)**
 
 When you run `/reflect`, an AI-powered semantic filter:
