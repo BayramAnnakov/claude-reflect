@@ -14,6 +14,12 @@ type Opts = {
   box?: string
 }
 
+// Fixtures use current-volume paths such as /repo on every host. The Windows
+// engine qualifies them with the current drive before dispatching fs events.
+function fixturePath(path: string): string {
+  return path.replace(/^[A-Za-z]:(?=[\\/])/, '').replace(/\\/g, '/')
+}
+
 function world(on: On, opts: Opts = {}) {
   const clock = mock.clock(on, { now: Date.parse('2026-10-02T12:00:00Z') })
   mock.store(on, {})
@@ -33,10 +39,10 @@ function world(on: On, opts: Opts = {}) {
   })
   on('session.messages', async () => ok([{ role: 'assistant', text: 'I used npm to install it.', toolUses: [] }]))
   on('session.root', async () => ok(opts.root?.() ?? '/repo'))
-  on('fs.exists', async ($, e) => ok(e.path in files))
-  on('fs.read', async ($, e) => ok(files[e.path] ?? ''))
+  on('fs.exists', async ($, e) => ok(fixturePath(e.path) in files))
+  on('fs.read', async ($, e) => ok(files[fixturePath(e.path)] ?? ''))
   on('fs.write', async ($, e) => {
-    files[e.path] = e.text
+    files[fixturePath(e.path)] = e.text
     return VOID
   })
   on('prompt.read', async () => ok({ text: opts.box ?? '', cursor: 0 }))
