@@ -279,7 +279,11 @@ async function decide($: EngineInterface, id: string, status: Learning['status']
 async function saveTo($: EngineInterface, l: Learning, scope: 'global' | 'project') {
   const job = writing.then(async () => {
     const latest = (await items($)).find(one => one.id === l.id)
-    if (latest === undefined || latest.status !== 'pending') return
+    if (latest === undefined || latest.status !== 'pending') {
+      // Another session decided it since this band was drawn: drop the stale row instead of ignoring the press.
+      await refreshBand($)
+      return
+    }
     const root = await $.session.root()
     const path = await fileFor($, scope, root)
     const before = await readText($, path)
