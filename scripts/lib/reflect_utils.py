@@ -1250,6 +1250,16 @@ GUARDRAIL_PATTERNS = [
     (r"(?:minimal|minimum|only necessary) changes", "minimal-changes", 0.80, 90),
 ]
 
+# Scope closures end the work on one thing; they are not reusable rules. The
+# object decides: "leave it alone" is a verdict on whatever is on screen, while
+# "leave the auth module alone" names its target and stays a guardrail.
+_SCOPE_CLOSURE_RE = re.compile(
+    r"\bleave\s+(?:it|that|this)\s+(?:alone|as[- ]is|unchanged|be)\b"
+    r"|\bno\s+more\s+(?:edits?|changes?|tweaks?|work|suggestions?)\b"
+    r"|\b(?:we(?:'re|\s+are)|that(?:'s|\s+is)|it(?:'s|\s+is))\s+(?:good|fine|done|enough|all\s+set)\b",
+    re.IGNORECASE,
+)
+
 # Structural patterns indicating FALSE POSITIVES (language-agnostic)
 # These focus on MESSAGE STRUCTURE rather than specific words
 FALSE_POSITIVE_PATTERNS = [
@@ -1398,10 +1408,24 @@ def detect_patterns(text: str) -> Tuple[Optional[str], str, float, str, int]:
         if re.search(pattern, text, re.IGNORECASE):
             return ("explicit", name, confidence, "correction", decay)
 
+    # Questions and scope closures. ORDER MATTERS: both must come before the
+    # guardrail loop, which returns on its first match. FALSE_POSITIVE_PATTERNS
+    # already rejects questions, but it runs after that loop, so "should we
+    # leave the auth module alone?" was queued as a 0.85 guardrail.
+    if re.search(r"[?\uff1f]$", stripped):
+        return (None, "", 0.0, "correction", 90)
+
+    # A message that is nothing but closure ends here. In a longer one the
+    # closure is cut out and the rest is still checked, so "that's fine, but
+    # don't add docstrings unless I ask" keeps its guardrail.
+    beyond_closure = _SCOPE_CLOSURE_RE.sub(" ", text)
+    if not re.search(r"\w", beyond_closure):
+        return (None, "", 0.0, "correction", 90)
+
     # Check for guardrail patterns - "don't do X unless" constraints
     # These are high-confidence corrections about unwanted behavior
     for pattern, name, confidence, decay in GUARDRAIL_PATTERNS:
-        if re.search(pattern, text, re.IGNORECASE):
+        if re.search(pattern, beyond_closure, re.IGNORECASE):
             return ("guardrail", name, confidence, "correction", decay)
 
     # Check for FALSE POSITIVE patterns - skip these messages
