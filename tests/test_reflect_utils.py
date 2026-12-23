@@ -603,6 +603,51 @@ class TestStructuralRejection(unittest.TestCase):
         result = detect_patterns("remember: always use bun")
         self.assertEqual(result[0], "explicit")
 
+    # ── Questions and scope closures, checked before the guardrails (#43) ─
+
+    def test_question_with_guardrail_phrase_not_captured(self):
+        for text in (
+            "should we leave the auth module alone?",
+            "So you are recommending we just leave the dashboard as is?",
+            "can you make minimal changes here?",
+            "should I only change what I asked?",
+            "should we leave the auth module alone\uff1f",
+        ):
+            with self.subTest(text=text):
+                self.assertIsNone(detect_patterns(text)[0])
+
+    def test_scope_closure_not_captured(self):
+        for text in (
+            "leave it alone",
+            "just leave it alone for now",
+            "Leave that as is.",
+            "leave this unchanged, thanks",
+            "no more edits, we're good",
+            "no more changes, that's enough",
+        ):
+            with self.subTest(text=text):
+                self.assertIsNone(detect_patterns(text)[0])
+
+    def test_named_target_is_still_a_guardrail(self):
+        """The object decides: a named target is a rule, a bare pronoun is not."""
+        result = detect_patterns("leave the auth module alone unless I ask")
+        self.assertEqual(result[:3], ("guardrail", "leave-alone", 0.85))
+
+    def test_rule_next_to_a_closure_still_captures(self):
+        """Only the closure is ignored, not the rest of the message."""
+        for text, name in (
+            ("that's fine, but don't add docstrings unless I ask", "dont-unless-asked"),
+            ("don't add extra abstractions, leave it as is", "dont-over-engineer"),
+            ("leave it alone, and leave the lockfile unchanged", "leave-alone"),
+        ):
+            with self.subTest(text=text):
+                self.assertEqual(detect_patterns(text)[:2], ("guardrail", name))
+        self.assertEqual(detect_patterns("no more edits to generated files")[0], "auto")
+
+    def test_remember_still_wins_over_closure_and_question(self):
+        self.assertEqual(detect_patterns("remember: leave it alone")[0], "explicit")
+        self.assertEqual(detect_patterns("remember: ask before deploying, ok?")[0], "explicit")
+
     # ── Forward-pivot guard for positive matches ─────────────────────────
     # "Perfect! Now let's add X" hits POSITIVE_PATTERNS but the body is
     # a forward-looking task instruction, not retrospective feedback.
