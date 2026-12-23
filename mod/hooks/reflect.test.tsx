@@ -8,6 +8,8 @@ const VOID = { value: undefined } as never
 const ok = (value: unknown) => ({ value }) as never
 
 type Opts = {
+  /** Answers the store from this object, so a test can change it the way another session would. */
+  store?: Record<string, unknown>
   verdicts?: Record<string, object | 'error' | 'throw'>
   files?: Record<string, string>
   root?: () => string
@@ -16,7 +18,8 @@ type Opts = {
 
 function world(on: On, opts: Opts = {}) {
   const clock = mock.clock(on, { now: Date.parse('2026-10-02T12:00:00Z') })
-  mock.store(on, {})
+  if (opts.store === undefined) mock.store(on, {})
+  else sharedStore(on, opts.store)
   mock.env(on, { HOME: '/home/u' })
   const files: Record<string, string> = { ...(opts.files ?? {}) }
   const asked: string[] = []
@@ -51,6 +54,14 @@ function world(on: On, opts: Opts = {}) {
   on('prompt.submit', async ($, e) => ({ text: e.text }))
   on('prompt.compose', async () => ({ sections: [] }))
   return { clock, files, asked, systems, filled }
+}
+
+function sharedStore(on: On, store: Record<string, unknown>) {
+  on('store.get', async ($, e) => ok(structuredClone(store[e.key])))
+  on('store.set', async ($, e) => {
+    store[e.key] = structuredClone(e.value)
+    return VOID
+  })
 }
 
 const start = ($: Engine) => $.session.start({ source: 'startup', cwd: '/repo', surface: 'terminal', isInteractive: true } as never)
@@ -221,3 +232,17 @@ test('broken markers in the target file block the write', async ($, on) => {
   expect(w.files['/repo/CLAUDE.md']).toBe(broken)
   expect(await rows($)).toEqual(['reflect · "Use pnpm, not npm, in this repo"'])
 })
+
+for (const [button, prefix] of [['Save', 'save:'], ['Global instead', 'other:']] as const) {
+  test(`${button} on a rule another session already decided clears the stale row and writes nothing`, async ($, on) => {
+    const store: Record<string, unknown> = {}
+    const w = world(on, { store, verdicts: { 'нет, используй pnpm': PNPM }, files: { '/repo/CLAUDE.md': '# Repo\n' } })
+    await start($)
+    await say($, w, 'нет, используй pnpm')
+    store.items = (store.items as Array<Record<string, unknown>>).map(l => ({ ...l, status: 'saved' }))
+    expect(await rows($)).toEqual(['reflect · "Use pnpm, not npm, in this repo"'])
+    await press($, prefix)
+    expect(await rows($)).toEqual([])
+    expect(w.files).toEqual({ '/repo/CLAUDE.md': '# Repo\n' })
+  })
+}
