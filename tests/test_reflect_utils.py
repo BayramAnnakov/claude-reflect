@@ -603,6 +603,26 @@ class TestStructuralRejection(unittest.TestCase):
         result = detect_patterns("remember: always use bun")
         self.assertEqual(result[0], "explicit")
 
+    # ── Patterns must not start inside another word ──────────────────────
+
+    def test_use_inside_a_word_is_not_use_x_not_y(self):
+        for text in (
+            "The mouse cursor does not move after the update",
+            "It happens because the server does not respond",
+            "The clause about refunds does not apply here",
+        ):
+            with self.subTest(text=text):
+                self.assertIsNone(detect_patterns(text)[0])
+
+    def test_use_x_not_y_still_captured(self):
+        for text in (
+            "use pnpm not npm",
+            "reuse the existing client, not a new one",
+            "请use pnpm not npm",
+        ):
+            with self.subTest(text=text):
+                self.assertEqual(detect_patterns(text)[1], "use-X-not-Y")
+
     # ── Forward-pivot guard for positive matches ─────────────────────────
     # "Perfect! Now let's add X" hits POSITIVE_PATTERNS but the body is
     # a forward-looking task instruction, not retrospective feedback.

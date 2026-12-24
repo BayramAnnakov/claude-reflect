@@ -1233,7 +1233,9 @@ CORRECTION_PATTERNS = [
     (r"^actually[,. ]", "actually", False),  # Starts with "actually"
     (r"^I meant\b|^I said\b", "I-meant/said", True),  # Clarification
     (r"^I told you\b|^I already told\b", "I-told-you", True),  # Higher confidence
-    (r"use .{1,30} not\b", "use-X-not-Y", True),  # "use X not Y" - limited gap
+    # "use X not Y" - limited gap. The lookbehind keeps "because" and "mouse"
+    # out; unlike \b it still matches straight after CJK text.
+    (r"(?<![a-z])(?:re)?use .{1,30} not\b", "use-X-not-Y", True),
 ]
 
 # Guardrail patterns - "don't do X unless" constraints (highest confidence for corrections)
@@ -1594,7 +1596,7 @@ def extract_user_messages(session_file: Path, corrections_only: bool = False) ->
         correction_pattern = (
             r"(no,? use|don't use|stop using|never use|that's wrong|that's incorrect|"
             r"not right|not correct|actually[,. ]|I meant|I said|I told you|"
-            r"I already told|you should use|you need to use|use .+ not|not .+, use|remember:)"
+            r"I already told|you should use|you need to use|(?<![a-z])(?:re)?use .+ not\b|not .+, use|remember:)"
         )
         messages = [m for m in messages if re.search(correction_pattern, m, re.IGNORECASE)]
 
