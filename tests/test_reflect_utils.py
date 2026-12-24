@@ -634,6 +634,16 @@ class TestStructuralRejection(unittest.TestCase):
         self.assertEqual(detect_patterns("please leave the public API as is")[1], "leave-alone")
         self.assertEqual(detect_patterns("I love it, that is the structure I wanted")[1], "keep-doing")
 
+    def test_false_positive_filter_needs_whole_words(self):
+        """"this not" is not "is not", and "prefix it" is not "fix it"."""
+        for text in (
+            "Actually, use this not that one",
+            "don't prefix it with an underscore",
+            "no, recheck the lock file first",
+        ):
+            with self.subTest(text=text):
+                self.assertEqual(detect_patterns(text)[0], "auto")
+
     # ── Forward-pivot guard for positive matches ─────────────────────────
     # "Perfect! Now let's add X" hits POSITIVE_PATTERNS but the body is
     # a forward-looking task instruction, not retrospective feedback.

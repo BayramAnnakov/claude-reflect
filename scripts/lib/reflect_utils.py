@@ -1258,9 +1258,9 @@ FALSE_POSITIVE_PATTERNS = [
     r"[?\uff1f]$",  # Ends with question mark (ASCII ? or full-width ？)
     r"[\u55ce\u5417\u5462\u304b\uae4c]$",  # Ends with CJK question particle (嗎吗呢か까)
     r"^(please|can you|could you|would you|help me)\b",  # Task request openers
-    r"(help|fix|check|review|figure out|set up)\s+(this|that|it|the)\b",  # Task verbs
+    r"(?<![a-z])(help|fix|check|review|figure out|set up)\s+(this|that|it|the)\b",  # Task verbs
     r"(error|failed|could not|cannot|can't|unable to)\s+\w+",  # Error descriptions
-    r"(is|was|are|were)\s+(not|broken|failing)",  # Bug reports
+    r"(?<![a-z])(is|was|are|were)\s+(not|broken|failing)",  # Bug reports
     r"^I (need|want|would like)\b",  # Task requests
     r"^(ok|okay|alright)[,.]?\s+(so|now|let)",  # Task continuations
 ]
