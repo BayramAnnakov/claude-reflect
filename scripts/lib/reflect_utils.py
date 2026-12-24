@@ -1203,7 +1203,7 @@ EXPLICIT_PATTERNS = [
 POSITIVE_PATTERNS = [
     (r"perfect!|exactly right|that's exactly", "perfect", 0.70, 90),
     (r"that's what I wanted|great approach", "great-approach", 0.70, 90),
-    (r"keep doing this|love it|excellent|nailed it", "keep-doing", 0.70, 90),
+    (r"keep doing this|(?<![a-z])love it(?![a-z])|excellent|nailed it", "keep-doing", 0.70, 90),
 ]
 
 # Correction patterns (conservative set to minimize false positives)
@@ -1233,7 +1233,9 @@ CORRECTION_PATTERNS = [
     (r"^actually[,. ]", "actually", False),  # Starts with "actually"
     (r"^I meant\b|^I said\b", "I-meant/said", True),  # Clarification
     (r"^I told you\b|^I already told\b", "I-told-you", True),  # Higher confidence
-    (r"use .{1,30} not\b", "use-X-not-Y", True),  # "use X not Y" - limited gap
+    # "use X not Y" - limited gap. The lookbehind keeps "because" and "mouse"
+    # out; unlike \b it still matches straight after CJK text.
+    (r"(?<![a-z])(?:re)?use .{1,30} not\b", "use-X-not-Y", True),
 ]
 
 # Guardrail patterns - "don't do X unless" constraints (highest confidence for corrections)
@@ -1245,7 +1247,7 @@ GUARDRAIL_PATTERNS = [
     (r"stop (?:refactoring|changing|modifying|editing) (?:unrelated|other|surrounding)", "stop-unrelated", 0.90, 120),
     (r"don't (?:over-engineer|add extra|be too|make unnecessary)", "dont-over-engineer", 0.85, 90),
     (r"don't (?:refactor|reorganize|restructure) (?:unless|without)", "dont-refactor-unless", 0.85, 90),
-    (r"leave .{1,30} (?:alone|unchanged|as is)", "leave-alone", 0.85, 90),
+    (r"(?<![a-z])leave .{1,30} (?:alone|unchanged|as is)(?![a-z])", "leave-alone", 0.85, 90),
     (r"don't (?:add|include) (?:comments|docstrings|type hints|annotations) (?:unless|to code)", "dont-add-annotations", 0.85, 90),
     (r"(?:minimal|minimum|only necessary) changes", "minimal-changes", 0.80, 90),
 ]
@@ -1256,9 +1258,9 @@ FALSE_POSITIVE_PATTERNS = [
     r"[?\uff1f]$",  # Ends with question mark (ASCII ? or full-width ？)
     r"[\u55ce\u5417\u5462\u304b\uae4c]$",  # Ends with CJK question particle (嗎吗呢か까)
     r"^(please|can you|could you|would you|help me)\b",  # Task request openers
-    r"(help|fix|check|review|figure out|set up)\s+(this|that|it|the)\b",  # Task verbs
+    r"(?<![a-z])(help|fix|check|review|figure out|set up)\s+(this|that|it|the)\b",  # Task verbs
     r"(error|failed|could not|cannot|can't|unable to)\s+\w+",  # Error descriptions
-    r"(is|was|are|were)\s+(not|broken|failing)",  # Bug reports
+    r"(?<![a-z])(is|was|are|were)\s+(not|broken|failing)",  # Bug reports
     r"^I (need|want|would like)\b",  # Task requests
     r"^(ok|okay|alright)[,.]?\s+(so|now|let)",  # Task continuations
 ]
@@ -1594,7 +1596,7 @@ def extract_user_messages(session_file: Path, corrections_only: bool = False) ->
         correction_pattern = (
             r"(no,? use|don't use|stop using|never use|that's wrong|that's incorrect|"
             r"not right|not correct|actually[,. ]|I meant|I said|I told you|"
-            r"I already told|you should use|you need to use|use .+ not|not .+, use|remember:)"
+            r"I already told|you should use|you need to use|(?<![a-z])(?:re)?use .+ not\b|not .+, use|remember:)"
         )
         messages = [m for m in messages if re.search(correction_pattern, m, re.IGNORECASE)]
 

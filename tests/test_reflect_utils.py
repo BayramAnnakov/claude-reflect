@@ -603,6 +603,47 @@ class TestStructuralRejection(unittest.TestCase):
         result = detect_patterns("remember: always use bun")
         self.assertEqual(result[0], "explicit")
 
+    # ── Patterns must not start inside another word ──────────────────────
+
+    def test_use_inside_a_word_is_not_use_x_not_y(self):
+        for text in (
+            "The mouse cursor does not move after the update",
+            "It happens because the server does not respond",
+            "The clause about refunds does not apply here",
+        ):
+            with self.subTest(text=text):
+                self.assertIsNone(detect_patterns(text)[0])
+
+    def test_use_x_not_y_still_captured(self):
+        for text in (
+            "use pnpm not npm",
+            "reuse the existing client, not a new one",
+            "请use pnpm not npm",
+        ):
+            with self.subTest(text=text):
+                self.assertEqual(detect_patterns(text)[1], "use-X-not-Y")
+
+    def test_leave_and_love_it_need_whole_words(self):
+        for text in (
+            "I want to leave this open as issue 12",
+            "Interleave the reads and leave the writes as isolated steps",
+            "Put the glove items in the second drawer of the inventory screen",
+        ):
+            with self.subTest(text=text):
+                self.assertIsNone(detect_patterns(text)[0])
+        self.assertEqual(detect_patterns("please leave the public API as is")[1], "leave-alone")
+        self.assertEqual(detect_patterns("I love it, that is the structure I wanted")[1], "keep-doing")
+
+    def test_false_positive_filter_needs_whole_words(self):
+        """"this not" is not "is not", and "prefix it" is not "fix it"."""
+        for text in (
+            "Actually, use this not that one",
+            "don't prefix it with an underscore",
+            "no, recheck the lock file first",
+        ):
+            with self.subTest(text=text):
+                self.assertEqual(detect_patterns(text)[0], "auto")
+
     # ── Forward-pivot guard for positive matches ─────────────────────────
     # "Perfect! Now let's add X" hits POSITIVE_PATTERNS but the body is
     # a forward-looking task instruction, not retrospective feedback.
@@ -758,6 +799,20 @@ class TestSessionExtraction(unittest.TestCase):
         self.assertEqual(len(messages), 2)
         self.assertEqual(messages[0], "This is a string content message")
         self.assertEqual(messages[1], "no, use this approach instead")
+
+    def test_extract_corrections_only_needs_the_word_use(self):
+        """"because ... not" and "use the notes" are not "use X not Y"."""
+        texts = (
+            "It happens because the server does not respond",
+            "Please use the notes from yesterday",
+            "use pnpm not npm",
+        )
+        with open(self.session_file, "w") as f:
+            for text in texts:
+                f.write(json.dumps({"type": "user", "message": {"content": text}}) + "\n")
+
+        messages = extract_user_messages(self.session_file, corrections_only=True)
+        self.assertEqual(messages, ["use pnpm not npm"])
 
     def test_extract_user_messages_skip_meta(self):
         """Test that isMeta messages are skipped."""
