@@ -1203,7 +1203,7 @@ EXPLICIT_PATTERNS = [
 POSITIVE_PATTERNS = [
     (r"perfect!|exactly right|that's exactly", "perfect", 0.70, 90),
     (r"that's what I wanted|great approach", "great-approach", 0.70, 90),
-    (r"keep doing this|love it|excellent|nailed it", "keep-doing", 0.70, 90),
+    (r"keep doing this|(?<![a-z])love it(?![a-z])|excellent|nailed it", "keep-doing", 0.70, 90),
 ]
 
 # Correction patterns (conservative set to minimize false positives)
@@ -1247,7 +1247,7 @@ GUARDRAIL_PATTERNS = [
     (r"stop (?:refactoring|changing|modifying|editing) (?:unrelated|other|surrounding)", "stop-unrelated", 0.90, 120),
     (r"don't (?:over-engineer|add extra|be too|make unnecessary)", "dont-over-engineer", 0.85, 90),
     (r"don't (?:refactor|reorganize|restructure) (?:unless|without)", "dont-refactor-unless", 0.85, 90),
-    (r"leave .{1,30} (?:alone|unchanged|as is)", "leave-alone", 0.85, 90),
+    (r"(?<![a-z])leave .{1,30} (?:alone|unchanged|as is)(?![a-z])", "leave-alone", 0.85, 90),
     (r"don't (?:add|include) (?:comments|docstrings|type hints|annotations) (?:unless|to code)", "dont-add-annotations", 0.85, 90),
     (r"(?:minimal|minimum|only necessary) changes", "minimal-changes", 0.80, 90),
 ]

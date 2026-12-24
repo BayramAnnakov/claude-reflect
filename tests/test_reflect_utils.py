@@ -623,6 +623,17 @@ class TestStructuralRejection(unittest.TestCase):
             with self.subTest(text=text):
                 self.assertEqual(detect_patterns(text)[1], "use-X-not-Y")
 
+    def test_leave_and_love_it_need_whole_words(self):
+        for text in (
+            "I want to leave this open as issue 12",
+            "Interleave the reads and leave the writes as isolated steps",
+            "Put the glove items in the second drawer of the inventory screen",
+        ):
+            with self.subTest(text=text):
+                self.assertIsNone(detect_patterns(text)[0])
+        self.assertEqual(detect_patterns("please leave the public API as is")[1], "leave-alone")
+        self.assertEqual(detect_patterns("I love it, that is the structure I wanted")[1], "keep-doing")
+
     # ── Forward-pivot guard for positive matches ─────────────────────────
     # "Perfect! Now let's add X" hits POSITIVE_PATTERNS but the body is
     # a forward-looking task instruction, not retrospective feedback.
