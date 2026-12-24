@@ -800,6 +800,20 @@ class TestSessionExtraction(unittest.TestCase):
         self.assertEqual(messages[0], "This is a string content message")
         self.assertEqual(messages[1], "no, use this approach instead")
 
+    def test_extract_corrections_only_needs_the_word_use(self):
+        """"because ... not" and "use the notes" are not "use X not Y"."""
+        texts = (
+            "It happens because the server does not respond",
+            "Please use the notes from yesterday",
+            "use pnpm not npm",
+        )
+        with open(self.session_file, "w") as f:
+            for text in texts:
+                f.write(json.dumps({"type": "user", "message": {"content": text}}) + "\n")
+
+        messages = extract_user_messages(self.session_file, corrections_only=True)
+        self.assertEqual(messages, ["use pnpm not npm"])
+
     def test_extract_user_messages_skip_meta(self):
         """Test that isMeta messages are skipped."""
         session_data = [
