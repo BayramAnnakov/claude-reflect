@@ -175,6 +175,58 @@ class TestPostCommitReminder(unittest.TestCase):
         self.assertEqual(code, 0)  # Should not crash
 
 
+class TestHooksAfterCd(unittest.TestCase):
+    """Hooks run in the session's current directory, which moves with `cd`.
+
+    The queue stays in the folder the session started in, so the hooks have to
+    find it through the payload's transcript_path, as the capture hook does.
+    """
+
+    def setUp(self):
+        self.temp_dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.temp_dir, ignore_errors=True)
+        self.home = Path(self.temp_dir) / "home"
+        self.subdir = Path(self.temp_dir) / "repo" / "packages" / "api"
+        self.subdir.mkdir(parents=True)
+        self.project_folder = self.home / ".claude" / "projects" / "-the-repo"
+        self.project_folder.mkdir(parents=True)
+        self.queue = [{"message": "no, use pnpm not npm", "confidence": 0.85}]
+        (self.project_folder / "learnings-queue.json").write_text(
+            json.dumps(self.queue), encoding="utf-8"
+        )
+
+    def run_hook(self, script: str, **payload) -> str:
+        """Run a hook from the subdirectory the session has moved to."""
+        payload["cwd"] = str(self.subdir)
+        payload["transcript_path"] = str(self.project_folder / "session.jsonl")
+        result = subprocess.run(
+            [sys.executable, str(SCRIPTS_DIR / script)],
+            input=json.dumps(payload),
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            encoding="utf-8",
+            cwd=str(self.subdir),
+            env=dict(os.environ, HOME=str(self.home), USERPROFILE=str(self.home)),
+        )
+        self.assertEqual(result.stderr, "")
+        return result.stdout
+
+    def test_pre_compact_backs_up_the_queue(self):
+        self.assertIn("1 learning(s) backed up", self.run_hook("check_learnings.py"))
+        backups = list((self.home / ".claude" / "learnings-backups").glob("*.json"))
+        self.assertEqual(len(backups), 1)
+        self.assertEqual(json.loads(backups[0].read_text(encoding="utf-8")), self.queue)
+
+    def test_commit_reminder_counts_the_queue(self):
+        stdout = self.run_hook(
+            "post_commit_reminder.py", tool_input={"command": "git commit -m 'test'"}
+        )
+        self.assertIn("You have 1 queued learning(s)", stdout)
+
+    def test_session_start_shows_the_queue(self):
+        self.assertIn("1 pending learning(s)", self.run_hook("session_start_reminder.py"))
+
+
 class TestExtractSessionLearnings(unittest.TestCase):
     """Tests for session extraction script."""
 

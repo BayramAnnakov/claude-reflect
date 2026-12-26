@@ -45,6 +45,15 @@ def ensure_utf8_io() -> None:
             pass
 
 
+def read_hook_payload() -> Dict[str, Any]:
+    """Parse the JSON a hook receives on stdin; {} when it is empty or invalid."""
+    try:
+        payload = json.loads(sys.stdin.read())
+    except ValueError:
+        return {}
+    return payload if isinstance(payload, dict) else {}
+
+
 # =============================================================================
 # Path utilities
 # =============================================================================
@@ -1162,6 +1171,18 @@ def load_queue(project_dir: Optional[str] = None) -> List[Dict[str, Any]]:
         return json.loads(path.read_text(encoding="utf-8"))
     except (ValueError, IOError):
         return []
+
+
+def load_queue_for_hook(payload: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """Load the queue of the session a hook fired in.
+
+    A hook runs in the session's current directory, which moves with every
+    `cd`, while the queue stays in the folder the session started in. The
+    payload's transcript_path names that folder.
+    """
+    items = load_queue()  # also migrates queues left by older versions
+    folder = project_dir_from_transcript(payload.get("transcript_path"))
+    return load_queue_at(queue_path_for_folder(folder)) if folder else items
 
 
 def save_queue(items: List[Dict[str, Any]], project_dir: Optional[str] = None) -> None:

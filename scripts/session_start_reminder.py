@@ -11,7 +11,12 @@ import os
 # Add parent directory to path for imports
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from lib.reflect_utils import load_queue, get_cleanup_period_days, ensure_utf8_io
+from lib.reflect_utils import (
+    load_queue_for_hook,
+    read_hook_payload,
+    get_cleanup_period_days,
+    ensure_utf8_io,
+)
 
 
 def main() -> int:
@@ -28,7 +33,7 @@ def main() -> int:
         print(f"   claude-reflect needs session history for /reflect and /reflect-skills.")
         print(f"   Extend retention: add {{\"cleanupPeriodDays\": 99999}} to ~/.claude/settings.json")
 
-    items = load_queue()
+    items = load_queue_for_hook(read_hook_payload())
 
     if not items:
         return 0
