@@ -12,7 +12,7 @@ import json
 # Add parent directory to path for imports
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from lib.reflect_utils import load_queue, ensure_utf8_io
+from lib.reflect_utils import load_queue_for_hook, ensure_utf8_io
 
 
 def main() -> int:
@@ -39,7 +39,7 @@ def main() -> int:
     # Build reminder message
     msg = "Git commit detected!"
 
-    items = load_queue()
+    items = load_queue_for_hook(data)
     if items:
         msg += f" You have {len(items)} queued learning(s)."
 
